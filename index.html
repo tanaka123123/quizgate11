@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>首都クイズ</title>
+<meta name="claude:search" content="国名を見て首都を4択で答える、勘違いしやすい首都に絞ったクイズ。5問中4問正解で合格、落ちたら新しい5問で再挑戦。空港の出発ゲートのような落ち着いた配色で、大きなボタンでタブレットでも押しやすい。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 静かで手早い。開いて1分で終わる関門
+   IDEA: 空港の出発ゲート。合格＝搭乗許可
+   PICTURE: 大きな国名カードそのもの
+   COLOUR and TYPE: 深い紺の地に白、アクセントは誘導灯の黄 #ffc83d、Zen Kaku Gothic New
+   LAYOUT: 1カラム、上に進捗、中央に問題、下に選択肢 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f8,#0e1622);--card:light-dark(#ffffff,#172233);--ink:light-dark(#121a26,#eef2f7);--mute:light-dark(#5a6576,#9aa7b8);--line:light-dark(#d9dee6,#2a3850);--acc:#ffc83d;--ok:light-dark(#1f8a5b,#4fd49a);--ng:light-dark(#c7372f,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:clamp(20px,4vw,40px) 16px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.top h1{font-size:20px;margin:0;font-weight:900}
+.dots{display:flex;gap:6px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);display:block}
+.dots i.ok{background:var(--ok);border-color:var(--ok)}.dots i.ng{background:var(--ng);border-color:var(--ng)}.dots i.now{border-color:var(--acc)}
+</style>
+<div class="top"><h1>首都クイズ</h1><div class="dots" id="dots"></div></div>
+
+<style>
+.q{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 22px;text-align:center;position:relative;overflow:hidden}
+.q::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,var(--acc) 0 22px,transparent 22px 34px)}
+.q small{color:var(--mute);font-size:14px;display:block}
+.q .c{font-size:clamp(34px,8vw,48px);font-weight:900;line-height:1.1;margin:8px 0 4px;text-wrap:balance}
+.q .h{font-size:15px;color:var(--mute)}
+.ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.ch button{min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:18px;padding:8px;transition:transform .12s}
+.ch button:active{transform:scale(.98)}
+.ch button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--card))}
+.ch button.wrong{border-color:var(--ng);background:color-mix(in srgb,var(--ng) 16%,var(--card))}
+.note{margin-top:14px;min-height:52px;font-size:15px;color:var(--mute)}
+.note b{color:var(--ink)}
+.next{width:100%;min-height:56px;margin-top:6px;border:0;border-radius:14px;background:var(--acc);color:#1b1400;font-weight:900;font-size:18px}
+.res{text-align:center;padding:12px 0}
+.res .big{font-size:52px;font-weight:900;line-height:1.05;margin:8px 0}
+.res p{color:var(--mute);margin:6px 0 18px}
+</style>
+<div id="app"></div>
+</div>
+
+<script>
+{
+// ▼ここにMacroDroidのWebhook URLを貼る（"" の中）
+const HOOK_URL="";
+// ▲URLの末尾に ?hook=... を付けて開いた場合はそちらが優先される
+const D=[
+["オーストラリア","キャンベラ",["シドニー","メルボルン","パース"],"最大都市はシドニー。首都はシドニーとメルボルンの間に計画的に作られた"],
+["カナダ","オタワ",["トロント","モントリオール","バンクーバー"],"最大都市はトロント"],
+["ブラジル","ブラジリア",["リオデジャネイロ","サンパウロ","サルバドール"],"1960年にリオデジャネイロから移転した計画都市"],
+["トルコ","アンカラ",["イスタンブール","イズミル","アンタルヤ"],"イスタンブールは最大都市だが首都ではない"],
+["スイス","ベルン",["チューリッヒ","ジュネーブ","バーゼル"],"最大都市はチューリッヒ"],
+["ニュージーランド","ウェリントン",["オークランド","クライストチャーチ","クイーンズタウン"],"最大都市はオークランド"],
+["ベトナム","ハノイ",["ホーチミン","ダナン","フエ"],"経済の中心はホーチミン"],
+["パキスタン","イスラマバード",["カラチ","ラホール","ペシャワール"],"最大都市はカラチ"],
+["ナイジェリア","アブジャ",["ラゴス","カノ","イバダン"],"1991年にラゴスから移転"],
+["モロッコ","ラバト",["カサブランカ","マラケシュ","フェズ"],"最大都市はカサブランカ"],
+["ミャンマー","ネピドー",["ヤンゴン","マンダレー","バゴー"],"2006年にヤンゴンから移転"],
+["カザフスタン","アスタナ",["アルマトイ","シムケント","カラガンダ"],"1997年にアルマトイから移転"],
+["タンザニア","ドドマ",["ダルエスサラーム","アルーシャ","ザンジバル"],"最大都市はダルエスサラーム"],
+["サウジアラビア","リヤド",["ジッダ","メッカ","メディナ"],"メッカは聖地、ジッダは港湾都市"],
+["アラブ首長国連邦","アブダビ",["ドバイ","シャルジャ","アジュマーン"],"有名なのはドバイだが首都はアブダビ"],
+["インド","ニューデリー",["ムンバイ","コルカタ","ベンガルール"],"最大都市はムンバイ"],
+["アメリカ","ワシントンD.C.",["ニューヨーク","ロサンゼルス","シカゴ"],"最大都市はニューヨーク"],
+["スリランカ","スリジャヤワルダナプラコッテ",["コロンボ","キャンディ","ゴール"],"コロンボは最大都市で、行政機能の一部も残る"],
+["エクアドル","キト",["グアヤキル","クエンカ","マンタ"],"最大都市はグアヤキル"],
+["コートジボワール","ヤムスクロ",["アビジャン","ブアケ","サンペドロ"],"経済の中心はアビジャン"],
+["オランダ","アムステルダム",["ハーグ","ロッテルダム","ユトレヒト"],"憲法上の首都はアムステルダム。政府や王宮はハーグにある"],
+["カメルーン","ヤウンデ",["ドゥアラ","バフサム","ガルア"],"最大都市はドゥアラ"],
+["フィリピン","マニラ",["ケソン","セブ","ダバオ"],"ケソンはかつての首都で、今もマニラ首都圏の一部"],
+["ラオス","ビエンチャン",["ルアンパバーン","パクセー","サワンナケート"],"ルアンパバーンは世界遺産の古都"]
+];
+const N=5,PASS=4,app=document.getElementById('app'),dots=document.getElementById('dots');
+const sh=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let qs,i,res,lock;
+function start(){qs=sh(D).slice(0,N);i=0;res=[];show()}
+function drawDots(){dots.innerHTML=qs.map((_,k)=>`<i class="${k<res.length?(res[k]?'ok':'ng'):k===i?'now':''}"></i>`).join('')}
+function show(){
+  lock=false;drawDots();
+  const [c,a,w]=qs[i],opts=sh([a,...w]);
+  app.innerHTML=`<div class="q"><small>第${i+1}問 / ${N}問</small><div class="c">${c}</div><div class="h">の首都は？</div></div>
+  <div class="ch">${opts.map(o=>`<button data-o="${o}">${o}</button>`).join('')}</div>
+  <div class="note" id="note"></div>`;
+  app.querySelectorAll('.ch button').forEach(b=>b.addEventListener('click',()=>pick(b)));
+}
+function pick(b){
+  if(lock)return;lock=true;
+  const [c,a,,n]=qs[i],ok=b.dataset.o===a;res.push(ok);
+  app.querySelectorAll('.ch button').forEach(x=>{if(x.dataset.o===a)x.classList.add('right');else if(x===b)x.classList.add('wrong')});
+  const note=document.getElementById('note');
+  note.innerHTML=`<b>${ok?'正解':'不正解'}：${c}の首都は${a}</b><br>${n}`;
+  const nx=document.createElement('button');nx.className='next';nx.textContent=i<N-1?'次へ':'結果を見る';
+  nx.addEventListener('click',()=>{i++;i<N?show():end()});
+  note.after(nx);nx.focus();drawDots();
+}
+function end(){
+  const s=res.filter(Boolean).length,ok=s>=PASS;i=N;drawDots();
+  app.innerHTML=`<div class="q res"><small>${N}問中</small><div class="big" style="color:var(${ok?'--ok':'--ng'})">${s}問正解</div>
+  <p id="msg">${ok?'合格。送信中…':`合格まであと${PASS-s}問。新しい5問でもう一度。`}</p>
+  <button class="next" id="again">${ok?'もう一回やる':'再挑戦'}</button></div>`;
+  document.getElementById('again').addEventListener('click',start);
+  if(ok)send();
+}
+function hook(){try{return new URLSearchParams(location.search).get('hook')||HOOK_URL}catch(e){return HOOK_URL}}
+function send(){
+  const m=document.getElementById('msg'),u=hook();
+  if(!u){m.textContent='合格。（Webhook URLが未設定なので送信していません）';return}
+  fetch(u,{mode:'no-cors',cache:'no-store'}).then(()=>{
+    m.textContent='合格を送信しました。YouTube・Twitchに戻ってOK。';
+  }).catch(()=>{
+    m.innerHTML='送信に失敗しました。通信を確認して再送してください。';
+    const b=document.createElement('button');b.className='next';b.textContent='再送する';
+    b.addEventListener('click',()=>{b.remove();m.textContent='送信中…';send()});
+    m.after(b);
+  });
+}
+start();
+}
+</script>
+</body>
+</html>
